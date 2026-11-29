@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Sentence Recognizer</title>
+<style>
+  body { font-family: Arial, sans-serif; text-align: center; background: #f4f4f8; padding: 30px; }
+  canvas { background: white; border: 2px solid #6c5ce7; border-radius: 12px; touch-action: none; cursor: crosshair; max-width: 100%; }
+  button { font-size: 16px; padding: 10px 22px; margin: 12px 6px; border: none; border-radius: 8px; cursor: pointer; }
+  #predictBtn { background: #6c5ce7; color: white; }
+  #clearBtn { background: #ddd; }
+  #result { font-size: 26px; margin-top: 10px; white-space: pre-line; }
+</style>
+</head>
+<body>
+<h1>Handwritten Sentence Recognizer</h1>
+<p>Write ONE line of text, then click Predict</p>
+<canvas id="canvas" width="1000" height="220"></canvas><br>
+<button id="predictBtn">Predict</button>
+<button id="clearBtn">Clear</button>
+<div id="result"></div>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+let drawing = false;
+
+function clearCanvas() {
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = "black";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+}
+clearCanvas();
+
+function pos(e) {
+  const r = canvas.getBoundingClientRect();
+  return [(e.clientX - r.left) * canvas.width / r.width,
+          (e.clientY - r.top) * canvas.height / r.height];
+}
+
+canvas.addEventListener("pointerdown", e => {
+  drawing = true;
+  const p = pos(e);
+  ctx.beginPath();
+  ctx.moveTo(p[0], p[1]);
+  ctx.lineTo(p[0] + 0.1, p[1] + 0.1);
+  ctx.stroke();
+});
+canvas.addEventListener("pointermove", e => {
+  if (!drawing) return;
+  const p = pos(e);
+  ctx.lineTo(p[0], p[1]);
+  ctx.stroke();
+});
+window.addEventListener("pointerup", () => drawing = false);
+
+document.getElementById("clearBtn").onclick = clearCanvas;
+
+document.getElementById("predictBtn").onclick = async () => {
+  const out = document.getElementById("result");
+  out.textContent = out.textContent + "\n...reading...";
+  const res = await fetch("/predict", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ image: canvas.toDataURL("image/png") })
+  });
+  const data = await res.json();
+  out.textContent = out.textContent.replace("\n...reading...", "") + "\n" + data.text;
+  clearCanvas();
+};
+</script>
+</body>
+</html>
